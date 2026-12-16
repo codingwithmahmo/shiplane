@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <style>
+      .box{fill:#fff;stroke:#334155;stroke-width:2;rx:12}
+      .t{font-size:20px;font-weight:700;fill:#0f172a}
+      .s{font-size:15px;fill:#334155}
+      .h{font-size:16px;font-weight:700;fill:#475569;letter-spacing:1px}
+      .l{stroke:#334155;stroke-width:2.5;fill:none;marker-end:url(#a)}
+      .d{stroke:#64748b;stroke-width:2;fill:none;stroke-dasharray:7 6;marker-end:url(#a)}
+      .lab{font-size:14px;fill:#0f172a;font-weight:600}
+    </style>
+  </defs>
+  <rect width="1600" height="900" fill="#f8fafc"/>
+  <text x="40" y="52" font-size="30" font-weight="800" fill="#0f172a">ShipLane: End-to-End DevOps Architecture</text>
+  <text x="40" y="82" class="s">GitHub → CI/CD pipeline → Container registry → Kubernetes (K3s) → Monitoring stack. 100% free tier.</text>
+
+  <!-- Developer + GitHub -->
+  <rect class="box" x="40" y="150" width="210" height="110"/>
+  <text class="t" x="60" y="190">Developer</text>
+  <text class="s" x="60" y="218">feature branch → PR</text>
+  <text class="s" x="60" y="240">review → merge to main</text>
+
+  <rect class="box" x="40" y="330" width="210" height="150" style="fill:#f1f5f9"/>
+  <text class="t" x="60" y="370">GitHub repo</text>
+  <text class="s" x="60" y="398">branch protection on main</text>
+  <text class="s" x="60" y="420">/src /docker /k8s</text>
+  <text class="s" x="60" y="442">/monitoring /.github</text>
+  <text class="s" x="60" y="464">Repository Secrets</text>
+  <path class="l" d="M145,260 L145,328"/>
+  <text class="lab" x="155" y="300">git push / merge</text>
+
+  <!-- Pipeline -->
+  <rect x="300" y="130" width="590" height="360" rx="16" fill="#eef2ff" stroke="#6366f1" stroke-width="2"/>
+  <text class="h" x="320" y="160">GITHUB ACTIONS  ·  .github/workflows/cicd.yml</text>
+  <g>
+    <rect class="box" x="320" y="185" width="160" height="70"/><text class="t" x="338" y="215">1. Lint</text><text class="s" x="338" y="238">ESLint</text>
+    <rect class="box" x="510" y="185" width="160" height="70"/><text class="t" x="528" y="215">2. Test</text><text class="s" x="528" y="238">16 unit tests</text>
+    <rect class="box" x="700" y="185" width="170" height="70"/><text class="t" x="718" y="215">3. Build</text><text class="s" x="718" y="238">multi-stage, non-root</text>
+    <rect class="box" x="700" y="290" width="170" height="70"/><text class="t" x="718" y="320">4. Scan</text><text class="s" x="718" y="343">Trivy HIGH/CRITICAL</text>
+    <rect class="box" x="510" y="290" width="160" height="70"/><text class="t" x="528" y="320">5. Push</text><text class="s" x="528" y="343">latest + sha-xxxxxxx</text>
+    <rect class="box" x="320" y="290" width="160" height="70"/><text class="t" x="338" y="320">6. Deploy</text><text class="s" x="338" y="343">kubectl apply -k</text>
+    <path class="l" d="M480,220 L508,220"/><path class="l" d="M670,220 L698,220"/>
+    <path class="l" d="M785,255 L785,288"/><path class="l" d="M700,325 L672,325"/><path class="l" d="M510,325 L482,325"/>
+  </g>
+  <text class="s" x="320" y="395">Pull request: steps 1–4 only (nothing is pushed or deployed).</text>
+  <text class="s" x="320" y="418">Merge to main: all 6 steps; rollout status + smoke test of /health;</text>
+  <text class="s" x="320" y="441">automatic rollback (kubectl rollout undo) if the new pods fail.</text>
+  <text class="s" x="320" y="464">Secrets: KUBECONFIG, WEBHOOK_TOKEN, GRAFANA_ADMIN_PASSWORD.</text>
+  <path class="l" d="M250,405 L298,405"/>
+  
+
+  <!-- Registry -->
+  <rect class="box" x="960" y="150" width="250" height="120" style="fill:#ecfeff;stroke:#0891b2"/>
+  <text class="t" x="980" y="190">GitHub Container</text>
+  <text class="t" x="980" y="214">Registry (ghcr.io)</text>
+  <text class="s" x="980" y="244">shiplane:latest, :sha-xxxxxxx</text>
+  <path class="l" d="M590,290 L590,273 L935,273 L935,235 L958,235"/>
+  <text class="lab" x="878" y="300">image</text><text class="lab" x="878" y="318">push</text>
+
+  <!-- Cluster -->
+  <rect x="300" y="530" width="1260" height="330" rx="16" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text class="h" x="320" y="560">KUBERNETES  ·  K3s on Oracle Cloud Always Free VM (Ampere A1, arm64)</text>
+
+  <rect x="320" y="580" width="560" height="260" rx="14" fill="#fff" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="6 5"/>
+  <text class="h" x="335" y="605">namespace: shiplane</text>
+  <rect class="box" x="335" y="625" width="160" height="70"/><text class="t" x="352" y="655">Ingress</text><text class="s" x="352" y="678">Traefik :80</text>
+  <rect class="box" x="525" y="625" width="150" height="70"/><text class="t" x="542" y="655">Service</text><text class="s" x="542" y="678">ClusterIP</text>
+  <rect class="box" x="705" y="615" width="160" height="90" style="fill:#dcfce7"/><text class="t" x="720" y="645">Deployment</text><text class="s" x="720" y="668">2 pods, rolling</text><text class="s" x="720" y="690">update, probes</text>
+  <path class="l" d="M495,660 L523,660"/><path class="l" d="M675,660 L703,660"/>
+  <rect class="box" x="525" y="735" width="150" height="80"/><text class="t" x="542" y="765">ConfigMap</text><text class="s" x="542" y="790">APP_ENV, flags</text>
+  <rect class="box" x="705" y="735" width="160" height="80"/><text class="t" x="720" y="765">Secret</text><text class="s" x="720" y="790">from GitHub secret</text>
+  <path class="d" d="M675,770 L740,708"/><path class="d" d="M785,735 L785,707"/>
+  <text class="s" x="340" y="740">/  /health</text><text class="s" x="340" y="762">/api/*  /metrics</text>
+
+  <rect x="910" y="580" width="630" height="260" rx="14" fill="#fff" stroke="#ea580c" stroke-width="1.5" stroke-dasharray="6 5"/>
+  <text class="h" x="925" y="605">namespace: monitoring</text>
+  <rect class="box" x="925" y="625" width="180" height="85" style="fill:#fff7ed"/><text class="t" x="942" y="655">Prometheus</text><text class="s" x="942" y="678">scrapes app, pods,</text><text class="s" x="942" y="698">node · 5xx alert</text>
+  <rect class="box" x="925" y="735" width="180" height="85" style="fill:#fff7ed"/><text class="t" x="942" y="765">node-exporter</text><text class="s" x="942" y="790">host CPU / memory</text>
+  <rect class="box" x="1135" y="735" width="180" height="85" style="fill:#fff7ed"/><text class="t" x="1152" y="765">Promtail</text><text class="s" x="1152" y="790">pod stdout/stderr</text>
+  <rect class="box" x="1135" y="625" width="180" height="85" style="fill:#fff7ed"/><text class="t" x="1152" y="655">Loki</text><text class="s" x="1152" y="678">central log store</text>
+  <rect class="box" x="1345" y="625" width="180" height="195" style="fill:#ffedd5"/><text class="t" x="1362" y="660">Grafana</text><text class="s" x="1362" y="688">NodePort :30300</text><text class="s" x="1362" y="712">rate, P95/P99,</text><text class="s" x="1362" y="734">5xx, CPU, memory,</text><text class="s" x="1362" y="756">live Loki logs</text>
+  <path class="l" d="M1015,735 L1015,712"/><path class="l" d="M1225,735 L1225,712"/>
+  <path class="l" d="M1105,645 L1120,645 L1120,617 L1330,617 L1330,645 L1343,645"/><path class="l" d="M1315,690 L1343,690"/>
+  <path class="d" d="M865,650 C890,640 900,640 923,650"/>
+  <text class="lab" x="868" y="628">/metrics</text>
+
+  <!-- registry to cluster -->
+  <path class="l" d="M1085,270 L1085,528"/>
+  <text class="lab" x="1095" y="400">image pull</text>
+  <path class="l" d="M320,345 L280,345 L280,720 L333,720"/>
+  <text class="lab" x="60" y="560">deploy: kubectl apply</text><text class="lab" x="60" y="580">(KUBECONFIG secret)</text>
+
+  <!-- users -->
+  <rect class="box" x="1290" y="150" width="270" height="140" style="fill:#fefce8;stroke:#ca8a04"/>
+  <text class="t" x="1310" y="190">Evaluators / users</text>
+  <text class="s" x="1310" y="218">http://VM_IP  → app</text>
+  <text class="s" x="1310" y="240">footer: App Version: v1.0.x</text>
+  <text class="s" x="1310" y="262">http://VM_IP:30300 → Grafana</text>
+  <path class="l" d="M1320,290 L1320,512 L415,512 L415,623"/>
+  <text class="lab" x="1180" y="505">HTTP :80</text>
+  <path class="l" d="M1460,290 L1460,623"/>
+</svg>

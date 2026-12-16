@@ -1,0 +1,204 @@
+# ShipLane CI/CD: lint -> test -> build -> scan -> push -> deploy
+# Pull requests run lint, test, build and scan. A push (or merged PR) to main also pushes and deploys.
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cicd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ghcr.io/${{ github.repository }}
+
+jobs:
+  lint-and-test:
+    name: Lint and unit test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Unit tests
+        run: npm test
+
+  build-scan-push:
+    name: Build, scan and push image
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      sha_tag: ${{ steps.vars.outputs.sha_tag }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Compute image tags
+        id: vars
+        run: |
+          echo "image=$(echo "$IMAGE_NAME" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+          echo "sha_tag=sha-$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Build image for scanning (amd64)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: shiplane:scan
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Trivy vulnerability scan
+        # Pinned by commit to v0.36.0, released after the March 2026 trivy-action incident.
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: shiplane:scan
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          vuln-type: os,library
+          exit-code: '1'
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push image (amd64 + arm64) with latest and SHA tags
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: docker/Dockerfile
+          # arm64 is for the Oracle Cloud Always Free Ampere VM; amd64 for everything else.
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ steps.vars.outputs.image }}:latest
+            ${{ steps.vars.outputs.image }}:${{ steps.vars.outputs.sha_tag }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy to Kubernetes (K3s)
+    needs: build-scan-push
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.APP_URL }}
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      SHA_TAG: ${{ needs.build-scan-push.outputs.sha_tag }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Configure cluster access
+        env:
+          KUBECONFIG_DATA: ${{ secrets.KUBECONFIG }}
+        run: |
+          if [ -z "$KUBECONFIG_DATA" ]; then
+            echo "::error::Repository secret KUBECONFIG is not set. See docs/k3s-setup.md, step 5."
+            exit 1
+          fi
+          mkdir -p ~/.kube
+          # Accept the kubeconfig either as plain YAML or base64-encoded.
+          if printf '%s' "$KUBECONFIG_DATA" | grep -q 'apiVersion'; then
+            printf '%s' "$KUBECONFIG_DATA" > ~/.kube/config
+          else
+            printf '%s' "$KUBECONFIG_DATA" | base64 -d > ~/.kube/config
+          fi
+          chmod 600 ~/.kube/config
+          kubectl version
+          kubectl get nodes -o wide
+
+      - name: Create or update Kubernetes Secrets from GitHub Secrets
+        env:
+          WEBHOOK_TOKEN: ${{ secrets.WEBHOOK_TOKEN }}
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+        run: |
+          kubectl apply -f k8s/namespace.yaml -f monitoring/k8s/namespace.yaml
+          kubectl -n shiplane create secret generic shiplane-secrets \
+            --from-literal=WEBHOOK_TOKEN="${WEBHOOK_TOKEN:-not-set}" \
+            --dry-run=client -o yaml | kubectl apply -f -
+          kubectl -n monitoring create secret generic grafana-admin \
+            --from-literal=password="${GRAFANA_ADMIN_PASSWORD:?Set the GRAFANA_ADMIN_PASSWORD repository secret}" \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Deploy monitoring stack (Prometheus, Loki, Promtail, Grafana)
+        run: |
+          kubectl apply -k monitoring/
+          kubectl -n monitoring rollout status deployment/prometheus --timeout=180s
+          kubectl -n monitoring rollout status deployment/loki --timeout=180s
+          kubectl -n monitoring rollout status deployment/grafana --timeout=180s
+
+      - name: Deploy ShipLane (rolling update to ${{ env.SHA_TAG }})
+        run: |
+          # Point the Deployment at the exact image this run built, so every commit is a new rollout.
+          sed -i "s|newTag: .*|newTag: ${SHA_TAG}|" k8s/kustomization.yaml
+          kubectl apply -k k8s/
+          kubectl -n shiplane annotate deployment/shiplane \
+            kubernetes.io/change-cause="commit ${GITHUB_SHA::7} by ${GITHUB_ACTOR}" --overwrite
+          if ! kubectl -n shiplane rollout status deployment/shiplane --timeout=180s; then
+            echo "::error::Rollout failed. Rolling back to the previous version."
+            kubectl -n shiplane describe pods -l app=shiplane | tail -40
+            kubectl -n shiplane rollout undo deployment/shiplane
+            exit 1
+          fi
+          kubectl -n shiplane get pods -o wide
+
+      - name: Smoke test the live version
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          EXPECTED=$(sed -n "s/^const APP_VERSION = '\(.*\)';/\1/p" src/app/version.js)
+          echo "Expected version: $EXPECTED"
+          if [ -z "$APP_URL" ]; then
+            echo "::warning::Repository variable APP_URL is not set; checking through the cluster instead."
+            kubectl -n shiplane run smoke-$RANDOM --rm -i --restart=Never --image=curlimages/curl:8.17.0 -- \
+              -fsS http://shiplane.shiplane.svc/health
+            exit 0
+          fi
+          for i in $(seq 1 20); do
+            BODY=$(curl -fsS "$APP_URL/health" || true)
+            echo "$BODY"
+            if printf '%s' "$BODY" | grep -qF "\"appVersion\":\"$EXPECTED\""; then
+              echo "Live: $EXPECTED at $APP_URL"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::error::$APP_URL/health does not report $EXPECTED"
+          exit 1

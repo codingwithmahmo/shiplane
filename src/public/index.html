@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ShipLane | Push Code, Ship Instantly</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">&#9650;</span>
+      <div>
+        <h1>ShipLane</h1>
+        <p class="tag">Push Code, Ship Instantly</p>
+      </div>
+    </div>
+    <span class="env">{{APP_ENV}}</span>
+  </header>
+
+  <main>
+    <section class="stats" aria-label="Summary">
+      <div class="stat"><span id="stat-projects">0</span><label>Projects</label></div>
+      <div class="stat"><span id="stat-deploys">0</span><label>Deployments</label></div>
+      <div class="stat"><span id="stat-live">0</span><label>Live now</label></div>
+    </section>
+
+    <section class="card">
+      <h2>Connect a project</h2>
+      <form id="project-form">
+        <input name="name" placeholder="Project name (e.g. client-portal)" required maxlength="60">
+        <input name="repo" placeholder="GitHub repo (owner/name)" required pattern="[\w.\-]+/[\w.\-]+">
+        <input name="branch" placeholder="Branch" value="main" maxlength="60">
+        <button type="submit">Connect</button>
+      </form>
+      <p id="form-error" class="error" role="alert"></p>
+    </section>
+
+    <section class="card">
+      <h2>Projects</h2>
+      <div id="projects" class="projects"></div>
+    </section>
+
+    <section class="card">
+      <h2>Deployment history</h2>
+      <table>
+        <thead><tr><th>#</th><th>Project</th><th>Commit</th><th>Trigger</th><th>Pipeline</th><th>Status</th><th>Time</th></tr></thead>
+        <tbody id="deployments"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <footer>
+    <span id="app-version">App Version: {{APP_VERSION}}</span>
+    <span>&middot; <a href="/health">/health</a> &middot; <a href="/metrics">/metrics</a></span>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

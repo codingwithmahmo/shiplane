@@ -1,0 +1,12 @@
+# Non-sensitive application settings. Change a value here, push, and the pipeline rolls it out.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shiplane-config
+  namespace: shiplane
+data:
+  APP_ENV: production
+  LOG_LEVEL: info
+  PORT: "3000"
+  # Keep "true" so you can demo the 5xx alert with GET /api/chaos. Set to "false" for a real product.
+  CHAOS_ENABLED: "true"

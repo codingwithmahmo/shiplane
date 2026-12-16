@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: shiplane
+  namespace: shiplane
+  labels:
+    app: shiplane
+spec:
+  type: ClusterIP
+  selector:
+    app: shiplane
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
