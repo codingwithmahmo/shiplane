@@ -1,0 +1,35 @@
+groups:
+  - name: shiplane-alerts
+    rules:
+      # Required by the brief: fire when more than 5% of requests return HTTP 5xx for 2 minutes.
+      - alert: ShipLaneHigh5xxErrorRate
+        expr: |
+          (
+            sum(rate(http_requests_total{app="shiplane", status_code=~"5.."}[1m]))
+            /
+            clamp_min(sum(rate(http_requests_total{app="shiplane"}[1m])), 1e-9)
+          ) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ShipLane 5xx error rate is above 5%"
+          description: "{{ $value | humanizePercentage }} of ShipLane requests returned HTTP 5xx over the last 2 minutes."
+
+      - alert: ShipLaneDown
+        expr: up{job="shiplane"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "A ShipLane instance is down"
+          description: "Prometheus could not scrape {{ $labels.instance }} for 1 minute."
+
+      - alert: ShipLaneHighP95Latency
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{app="shiplane"}[5m]))) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "ShipLane P95 latency is above 500 ms"

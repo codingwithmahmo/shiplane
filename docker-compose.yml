@@ -1,0 +1,85 @@
+# Run the whole ShipLane stack locally with one command:
+#   docker compose up --build
+# App:        http://localhost:3000
+# Grafana:    http://localhost:3001   (admin / admin locally; anonymous viewers allowed)
+# Prometheus: http://localhost:9090
+name: shiplane
+
+services:
+  shiplane:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: shiplane:local
+    ports:
+      - "3000:3000"
+    environment:
+      APP_ENV: local
+      LOG_LEVEL: info
+      CHAOS_ENABLED: "true"
+      # Local-only value. In Kubernetes this comes from a Secret created from a GitHub secret.
+      WEBHOOK_TOKEN: ${WEBHOOK_TOKEN:-local-dev-token}
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.10.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=2d
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alert-rules.yml:/etc/prometheus/rules/alert-rules.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on: [shiplane]
+
+  node-exporter:
+    image: prom/node-exporter:v1.10.2
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+
+  loki:
+    image: grafana/loki:3.6.3
+    command: -config.file=/etc/loki/loki-config.yml
+    volumes:
+      - ./monitoring/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki-data:/loki
+    ports:
+      - "3100:3100"
+
+  promtail:
+    image: grafana/promtail:3.6.3
+    command: -config.file=/etc/promtail/promtail.yml
+    volumes:
+      - ./monitoring/promtail/promtail-docker.yml:/etc/promtail/promtail.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on: [loki]
+
+  grafana:
+    image: grafana/grafana:12.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/shiplane.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      PROMETHEUS_URL: http://prometheus:9090
+      LOKI_URL: http://loki:3100
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3001:3000"
+    depends_on: [prometheus, loki]
+
+volumes:
+  loki-data:
