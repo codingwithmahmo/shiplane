@@ -182,4 +182,4 @@ curl -s -X POST http://localhost:3000/api/projects/2/deploy
 
 | Member | SAP ID | Contributions |
 |---|---|---|
-| _Your name_ | _SAP ID_ | Solo project: product idea, application, Docker, Kubernetes, CI/CD pipeline, monitoring stack, documentation and demo |
+| Mahmood Khan | 56067 | Solo project: product idea, application, Docker, Kubernetes, CI/CD pipeline, monitoring stack, documentation and demo |
