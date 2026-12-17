@@ -11,6 +11,7 @@ This repository is the **Phase-2 DevOps MVP**: a small product (dashboard + REST
 | Grafana dashboard (public, read-only) | `http://<VM_PUBLIC_IP>:30300` *(fill in after go-live)* |
 | Architecture diagram | [docs/images/architecture.png](docs/images/architecture.png) |
 | Go-live guide (K3s on Oracle Cloud) | [docs/k3s-setup.md](docs/k3s-setup.md) |
+| Go-live guide (K3s on your laptop, no cloud needed) | [docs/local-setup.md](docs/local-setup.md) |
 | Demo video script | [docs/demo-script.md](docs/demo-script.md) |
 | Exported Grafana dashboard JSON | [monitoring/grafana/dashboards/shiplane.json](monitoring/grafana/dashboards/shiplane.json) |
 
@@ -77,7 +78,7 @@ npm start          # http://localhost:3000
 
 ## Deploy to Kubernetes
 
-The pipeline deploys automatically on every merge to `main`. The one-time setup (VM, K3s, GitHub secrets) is in **[docs/k3s-setup.md](docs/k3s-setup.md)**.
+The pipeline deploys automatically on every merge to `main`, either to a cloud VM (**[docs/k3s-setup.md](docs/k3s-setup.md)**) or to a K3s cluster on a laptop through a self-hosted runner and a Cloudflare tunnel (**[docs/local-setup.md](docs/local-setup.md)**).
 
 Manual deploy, if you ever need it:
 
