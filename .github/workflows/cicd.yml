@@ -113,7 +113,9 @@ jobs:
     name: Deploy to Kubernetes (K3s)
     needs: build-scan-push
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    # Cloud cluster: leave the DEPLOY_RUNNER variable unset (GitHub-hosted runner + KUBECONFIG secret).
+    # Laptop cluster: set repository variable DEPLOY_RUNNER=self-hosted (see docs/local-setup.md).
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
     environment:
       name: production
       url: ${{ vars.APP_URL }}
@@ -129,18 +131,24 @@ jobs:
         env:
           KUBECONFIG_DATA: ${{ secrets.KUBECONFIG }}
         run: |
-          if [ -z "$KUBECONFIG_DATA" ]; then
-            echo "::error::Repository secret KUBECONFIG is not set. See docs/k3s-setup.md, step 5."
+          KCFG="$RUNNER_TEMP/kubeconfig"
+          if [ -n "$KUBECONFIG_DATA" ]; then
+            # Accept the kubeconfig either as plain YAML or base64-encoded.
+            if printf '%s' "$KUBECONFIG_DATA" | grep -q 'apiVersion'; then
+              printf '%s' "$KUBECONFIG_DATA" > "$KCFG"
+            else
+              printf '%s' "$KUBECONFIG_DATA" | base64 -d > "$KCFG"
+            fi
+          elif [ "${{ runner.environment }}" = "self-hosted" ] && [ -f "$HOME/.kube/config" ]; then
+            # Self-hosted runner on the laptop: use the local k3d cluster's kubeconfig.
+            cp "$HOME/.kube/config" "$KCFG"
+          else
+            echo "::error::No cluster access. Set the KUBECONFIG secret (cloud VM) or use a self-hosted runner (see docs/local-setup.md)."
             exit 1
           fi
-          mkdir -p ~/.kube
-          # Accept the kubeconfig either as plain YAML or base64-encoded.
-          if printf '%s' "$KUBECONFIG_DATA" | grep -q 'apiVersion'; then
-            printf '%s' "$KUBECONFIG_DATA" > ~/.kube/config
-          else
-            printf '%s' "$KUBECONFIG_DATA" | base64 -d > ~/.kube/config
-          fi
-          chmod 600 ~/.kube/config
+          chmod 600 "$KCFG"
+          echo "KUBECONFIG=$KCFG" >> "$GITHUB_ENV"
+          export KUBECONFIG="$KCFG"
           kubectl version
           kubectl get nodes -o wide
 
