@@ -7,13 +7,16 @@ This repository is the **Phase-2 DevOps MVP**: a small product (dashboard + REST
 
 | Deliverable | Link |
 |---|---|
-| Live app | `http://<VM_PUBLIC_IP>` *(fill in after go-live)* |
-| Grafana dashboard (public, read-only) | `http://<VM_PUBLIC_IP>:30300` *(fill in after go-live)* |
+| Live app | https://cons-deeply-examine-weapon.trycloudflare.com |
+| Grafana dashboard (public, read-only) | https://wizard-involved-anaheim-minimal.trycloudflare.com |
 | Architecture diagram | [docs/images/architecture.png](docs/images/architecture.png) |
 | Go-live guide (K3s on Oracle Cloud) | [docs/k3s-setup.md](docs/k3s-setup.md) |
 | Go-live guide (K3s on your laptop, no cloud needed) | [docs/local-setup.md](docs/local-setup.md) |
 | Demo video script | [docs/demo-script.md](docs/demo-script.md) |
 | Exported Grafana dashboard JSON | [monitoring/grafana/dashboards/shiplane.json](monitoring/grafana/dashboards/shiplane.json) |
+
+> **Note:** the live links are free Cloudflare quick-tunnel URLs from the team's laptop K3s cluster. They change every time `scripts/local-start.sh` runs, and they are only up while that script is running.
+
 
 ![ShipLane architecture](docs/images/architecture.png)
 
