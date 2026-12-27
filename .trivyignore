@@ -1,0 +1,7 @@
+# Trivy ignore list. Each entry needs a reason and an expiry.
+#
+# CVE-2026-124747: busybox heap overflow in wget FTP resume (HIGH).
+# Affects the Alpine base image package busybox 1.38.0-r10. The fix (1.38.0-r12)
+# is not yet in the Alpine mirror used by the base image at build time.
+# Remove this entry as soon as the base image ships busybox 1.38.0-r12 or newer.
+CVE-2026-124747
